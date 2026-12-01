@@ -268,6 +268,41 @@ describe "Keys" do
       parent = Doc("ParentType")
       Subclass(parent, "ChildType")
     end
+
+    it "should not warn when a key shadows a private Kernel method" do
+      Kernel.should_not_receive(:warn)
+      doc = Doc do
+        key :open, Boolean
+        key :test, String
+      end
+      doc.new(:open => true, :test => "x").tap do |instance|
+        instance.open.should == true
+        instance.test.should == "x"
+      end
+    end
+
+    it "should not warn when the model defines the method itself" do
+      Kernel.should_not_receive(:warn)
+      Doc do
+        def state=(value)
+          super(value.to_s.downcase)
+        end
+        key :state, String
+      end
+    end
+
+    it "should not warn when the method comes from an application module" do
+      Kernel.should_not_receive(:warn)
+      app_module = Module.new do
+        def demo_mode?
+          true
+        end
+      end
+      Doc do
+        include app_module
+        key :demo_mode, Boolean
+      end
+    end
   end
 
   it "should handle loading dynamic fields from the database that have bad names" do
