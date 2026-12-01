@@ -150,12 +150,15 @@ module MongoMapper
           end
         end
 
-        # Warn when an accessor this key will define is already a method on
-        # this model. Reserved names still raise from Key. __dynamic keys and
-        # keys with accessors :skip / :none define nothing, so they do not
-        # warn. Methods created by an earlier key (accessor module, ActiveModel
-        # attribute methods, or name_before_type_cast on the model class) are
-        # not clashes. This will raise in a future release.
+        # Warn when an accessor this key will define is already a method that
+        # MongoMapper (or the ActiveModel / ActiveSupport it includes) provides.
+        # Reserved names still raise from Key. __dynamic keys and keys with
+        # accessors :skip / :none define nothing, so they do not warn. Methods
+        # created by an earlier key (accessor module, ActiveModel attribute
+        # methods, or name_before_type_cast on the model class) are not
+        # clashes. Neither are Ruby core methods such as Kernel#open or
+        # Kernel#test, nor methods the application or another gem defines.
+        # This will raise in a future release.
         def warn_on_internal_method_clash(key)
           return if key.dynamic?
 
@@ -176,10 +179,17 @@ module MongoMapper
             return false if name.to_s.end_with?("_before_type_cast") &&
               owner.is_a?(Class) && ancestors.include?(owner)
 
-            return true
+            return internal_method_owner?(owner)
           end
 
           false
+        end
+
+        INTERNAL_METHOD_NAMESPACES = %w(MongoMapper:: ActiveModel:: ActiveSupport::).freeze
+
+        def internal_method_owner?(owner)
+          owner_name = Module.instance_method(:name).bind(owner).call
+          !owner_name.nil? && INTERNAL_METHOD_NAMESPACES.any? { |ns| owner_name.start_with?(ns) }
         end
 
         # ActiveModel#define_attribute_methods stores its reader module in this
