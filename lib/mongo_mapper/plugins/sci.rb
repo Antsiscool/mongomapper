@@ -8,12 +8,18 @@ module MongoMapper
 
       included do
         extend ActiveSupport::DescendantsTracker
+        @single_collection_inherited = false
+        @single_collection_parent    = nil
       end
 
       module ClassMethods
         def inherited(subclass)
+          # Before super, which calls set_collection_name on the subclass.
+          subclass.instance_variable_set("@single_collection_inherited", false)
+          subclass.instance_variable_set("@single_collection_parent", nil)
           super
-          if @collection_name == subclass.instance_variable_get("@collection_name")
+          # Not collection_name, which a model may override.
+          if embeddable? || stored_or_default_collection_name == subclass.instance_variable_get("@collection_name")
             key :_type, String unless key?(:_type)
             subclass.single_collection_parent = self
             subclass.instance_variable_set("@single_collection_inherited", true)
@@ -65,7 +71,7 @@ module MongoMapper
         end
 
         def single_collection_inherited?
-          !!(@single_collection_inherited ||= false)
+          @single_collection_inherited
         end
 
         def query(options={})
