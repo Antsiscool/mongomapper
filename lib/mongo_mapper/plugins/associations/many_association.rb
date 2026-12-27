@@ -5,14 +5,9 @@ module MongoMapper
   module Plugins
     module Associations
       class ManyAssociation < Base
-
-        def class_name
-          @class_name ||= options[:class_name] || name.to_s.singularize.camelize
-        end
-
         # hate this, need to revisit
         def proxy_class
-          @proxy_class ||= if klass.embeddable?
+          if klass.embeddable?
             polymorphic? ? ManyEmbeddedPolymorphicProxy : ManyEmbeddedProxy
           else
             if polymorphic?
@@ -59,6 +54,12 @@ module MongoMapper
 
         def autosave?
           options.fetch(:autosave, true)
+        end
+
+      private
+
+        def default_class_name
+          name.to_s.singularize.camelize
         end
       end
     end

@@ -6,6 +6,10 @@ module MongoMapper
     module Associations
       extend ActiveSupport::Concern
 
+      included do
+        @associations = {}
+      end
+
       module ClassMethods
         def inherited(subclass)
           subclass.associations = associations.dup
@@ -24,17 +28,12 @@ module MongoMapper
           create_association(OneAssociation.new(association_id, options, &extension))
         end
 
-        def associations
-          @associations ||= {}
-        end
+        attr_accessor :associations
 
-        def associations=(hash)
-          @embedded_associations = nil
-          @associations = hash
-        end
-
+        # Not stored: this resolves the associated classes, which may not be
+        # defined yet when the association is.
         def embedded_associations
-          @embedded_associations ||= associations.values.select { |assoc| assoc.embeddable? }
+          associations.values.select { |assoc| assoc.embeddable? }
         end
 
         def associations_module_defined?
@@ -61,7 +60,6 @@ module MongoMapper
       private
 
         def create_association(association)
-          @embedded_associations = nil
           associations[association.name] = association
           association.setup(self)
         end
