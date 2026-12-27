@@ -38,9 +38,8 @@ module MongoMapper
         key = self.class.unaliased_keys[name]
         return true if key && (key.type == ObjectId || !read_key(name).nil?)
 
-        embedded_associations.any? do |association|
-          association.name.to_s == name && instance_variable_get(association.ivar)
-        end
+        association = associations[name.to_sym]
+        !!(association && association.embeddable? && instance_variable_get(association.ivar))
       end
 
       def write_key(key_name, value)

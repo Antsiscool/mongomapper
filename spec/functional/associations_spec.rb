@@ -46,5 +46,29 @@ module AssociationsSpec
       post1 = post1.reload
       post1.tags.should == [tag1]
     end
+
+    it "should not write to the class when associations are read" do
+      parent = Doc()
+      child  = Class.new(parent)
+
+      [parent, child].each do |klass|
+        lambda {
+          klass.associations
+          klass.embedded_associations
+        }.should_not change { klass.instance_variables.map { |ivar| klass.instance_variable_get(ivar) } }
+      end
+    end
+
+    it "should allow an association to a class that is not defined yet" do
+      klass = Doc() { many :late_items }
+      klass.associations[:late_items].class_name.should == 'LateItem'
+
+      begin
+        ::LateItem = EDoc('LateItem')
+        klass.embedded_associations.map(&:name).should == [:late_items]
+      ensure
+        Object.send(:remove_const, :LateItem)
+      end
+    end
   end
 end

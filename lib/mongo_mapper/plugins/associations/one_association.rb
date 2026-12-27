@@ -10,14 +10,13 @@ module MongoMapper
         end
 
         def proxy_class
-          @proxy_class ||=
-            if klass.embeddable?
-              polymorphic? ? OneEmbeddedPolymorphicProxy : OneEmbeddedProxy
-            elsif as?
-              OneAsProxy
-            else
-              OneProxy
-            end
+          if klass.embeddable?
+            polymorphic? ? OneEmbeddedPolymorphicProxy : OneEmbeddedProxy
+          elsif as?
+            OneAsProxy
+          else
+            OneProxy
+          end
         end
 
         def setup(model)
