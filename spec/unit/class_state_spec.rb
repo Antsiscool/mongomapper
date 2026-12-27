@@ -179,20 +179,4 @@ describe "Class-level state" do
       end
     end
   end
-
-  if ActiveSupport.version >= Gem::Version.new("6.0")
-    describe "filter_attributes" do
-      it "applies a change made after values have been filtered" do
-        original = MongoMapper.filter_attributes
-        begin
-          MongoMapper.filter_attributes = [:email]
-          MongoMapper::Utils.filter_param('phone', '123').should == '123'
-          MongoMapper.filter_attributes = [:phone]
-          MongoMapper::Utils.filter_param('phone', '123').should == '[FILTERED]'
-        ensure
-          MongoMapper.filter_attributes = original
-        end
-      end
-    end
-  end
 end

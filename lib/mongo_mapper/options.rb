@@ -2,21 +2,29 @@
 
 module MongoMapper
   module Options
+    def self.extended(base)
+      super
+      base.filter_attributes = []
+    end
+
     # @api public
     def filter_attributes=(attributes)
-      @parameter_filter = Utils.build_parameter_filter(attributes || [])
-      @filter_attributes = attributes
+      @filter_attributes = attributes || []
+      @filter_attributes_snapshot = @filter_attributes.dup.freeze
+      @parameter_filter = Utils.build_parameter_filter(@filter_attributes_snapshot)
     end
 
     # @api public
-    def filter_attributes
-      @filter_attributes || []
-    end
+    attr_reader :filter_attributes
 
-    # Built when filter_attributes is assigned. nil until then, and always nil
-    # before Rails 6.0.
+    # The filter built when filter_attributes was assigned, or a new one if
+    # filter_attributes has been mutated in place since. nil when there is nothing to filter with.
     #
     # @api private
-    attr_reader :parameter_filter
+    def parameter_filter
+      return @parameter_filter if @filter_attributes_snapshot == @filter_attributes
+
+      Utils.build_parameter_filter(@filter_attributes)
+    end
   end
 end
