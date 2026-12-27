@@ -133,6 +133,15 @@ describe "Inspect" do
           ActiveSupport::ParameterFilter.should_not_receive(:new)
           @doc.inspect
         end
+
+        it "should not write to MongoMapper when attributes are filtered" do
+          MongoMapper.filter_attributes << :ssn
+
+          lambda { @doc.inspect }.should_not change {
+            MongoMapper.instance_variables.map { |ivar| MongoMapper.instance_variable_get(ivar) }
+          }
+          MongoMapper::Utils.instance_variables.should == []
+        end
       end
     end
   end
