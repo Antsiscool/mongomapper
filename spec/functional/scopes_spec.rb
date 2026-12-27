@@ -690,4 +690,32 @@ describe "Scopes" do
       count_default_scopes.should == 1
     end
   end
+
+  context "reading scopes from a class" do
+    it "should not write to the class" do
+      parent = Doc() { default_scope :foo => 'bar' }
+      child  = Class.new(parent)
+
+      [parent, child].each do |klass|
+        lambda {
+          klass.scopes
+          klass.default_scopes
+        }.should_not change { klass.instance_variables.map { |ivar| klass.instance_variable_get(ivar) } }
+      end
+    end
+
+    it "should inherit a default scope the parent defines after the subclass exists" do
+      parent = Doc()
+      child  = Class.new(parent)
+      child.default_scopes.should == []
+      parent.default_scope :active => true
+
+      child.default_scopes.should == parent.default_scopes
+      child.query.criteria_hash[:active].should == true
+    end
+
+    it "should not allow default scopes to be changed through the reader" do
+      lambda { Doc().default_scopes << {} }.should raise_error(/frozen/)
+    end
+  end
 end
