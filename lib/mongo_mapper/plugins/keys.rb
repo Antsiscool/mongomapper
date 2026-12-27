@@ -17,30 +17,17 @@ module MongoMapper
 
       included do
         extend ActiveSupport::DescendantsTracker
+        self.keys = {}
         key :_id, ObjectId, :default => lambda { BSON::ObjectId.new }
       end
 
       module ClassMethods
         def inherited(descendant)
-          descendant.instance_variable_set(:@keys, keys.dup)
+          descendant.send(:keys=, keys.dup)
           super
         end
 
-        def keys
-          @keys ||= {}
-        end
-
-        def dynamic_keys
-          @dynamic_keys ||= Hash[*unaliased_keys.select {|k, v| v.dynamic? }.flatten(1)]
-        end
-
-        def defined_keys
-          @defined_keys ||= Hash[*unaliased_keys.select {|k, v| !v.dynamic? }.flatten(1)]
-        end
-
-        def unaliased_keys
-          @unaliased_keys ||= Hash[*keys.select {|k, v| k == v.name }.flatten(1)]
-        end
+        attr_reader :keys, :dynamic_keys, :defined_keys, :unaliased_keys, :object_id_keys
 
         def dealias_keys(hash)
           out = {}
@@ -70,6 +57,7 @@ module MongoMapper
           Key.new(*args).tap do |key|
             keys[key.name] = key
             keys[key.abbr] = key if key.abbr
+            refresh_key_lookups
             if key.valid_ruby_name? && !key.reserved_name?
               warn_on_internal_method_clash(key)
               create_accessors_for(key)
@@ -77,7 +65,6 @@ module MongoMapper
             create_key_in_descendants(*args)
             create_indexes_for(key)
             create_validations_for(key)
-            @dynamic_keys = @defined_keys = @unaliased_keys = @object_id_keys = nil
           end
         end
 
@@ -85,13 +72,13 @@ module MongoMapper
           if key = keys[name.to_s]
             keys.delete key.name
             keys.delete key.abbr
+            refresh_key_lookups
             remove_method key.name if respond_to? "#{key.name}"
             remove_method "#{key.name}=" if respond_to? "#{key.name}="
             remove_method "#{key.name}?" if respond_to? "#{key.name}?"
             remove_method "#{key.name}_before_type_cast" if respond_to? "#{key.name}_before_type_cast"
             remove_key_in_descendants key.name
             remove_validations_for key.name
-            @dynamic_keys = @defined_keys = @unaliased_keys = @object_id_keys = nil
           end
         end
 
@@ -110,10 +97,6 @@ module MongoMapper
 
         def using_object_id?
           object_id_key?(:_id)
-        end
-
-        def object_id_keys
-          @object_id_keys ||= unaliased_keys.keys.select { |key| keys[key].type == ObjectId }.map(&:to_sym)
         end
 
         def object_id_key?(name)
@@ -135,6 +118,20 @@ module MongoMapper
         end
 
       private
+
+        def keys=(keys)
+          @keys = keys
+          refresh_key_lookups
+        end
+
+        # Derived from keys, so this has to run whenever keys changes. Builds
+        # new objects, so anything iterating over the old ones is unaffected.
+        def refresh_key_lookups
+          @unaliased_keys = keys.select { |name, key| name == key.name }
+          @dynamic_keys   = @unaliased_keys.select { |_, key| key.dynamic? }
+          @defined_keys   = @unaliased_keys.reject { |_, key| key.dynamic? }
+          @object_id_keys = @unaliased_keys.select { |_, key| key.type == ObjectId }.keys.map(&:to_sym)
+        end
 
         # _type comes from stored (possibly user supplied) data, so only honor
         # it when it names this class or one of its subclasses.

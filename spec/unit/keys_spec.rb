@@ -294,4 +294,56 @@ describe "Key" do
       end.should raise_error("`attributes` is a reserved key name")
     end
   end
+
+  describe "key lookups" do
+    def read_lookups(klass)
+      klass.keys
+      klass.dynamic_keys
+      klass.defined_keys
+      klass.unaliased_keys
+      klass.object_id_keys
+    end
+
+    it "should not write to the class when read" do
+      document = Class.new { include MongoMapper::Document }
+      embedded = Class.new { include MongoMapper::EmbeddedDocument }
+
+      [document, Class.new(document), embedded, Class.new(embedded)].each do |klass|
+        lambda { read_lookups(klass) }.should_not change {
+          klass.instance_variables.map { |ivar| klass.instance_variable_get(ivar) }
+        }
+      end
+    end
+
+    it "should be updated when keys are added, replaced and removed" do
+      klass = Doc() do
+        key :title, String, :abbr => :t
+        key :author_id, ObjectId
+      end
+      child = Class.new(klass)
+
+      klass.unaliased_keys.keys.should =~ %w[_id title author_id _type]
+      klass.object_id_keys.should =~ [:_id, :author_id]
+      child.object_id_keys.should =~ [:_id, :author_id]
+
+      klass.key :author_id, String
+      klass.object_id_keys.should == [:_id]
+      child.object_id_keys.should == [:_id]
+
+      klass.key :extra, :__dynamic => true
+      klass.dynamic_keys.keys.should == ['extra']
+      klass.defined_keys.keys.should_not include('extra')
+
+      klass.remove_key :title
+      klass.unaliased_keys.should_not have_key('title')
+      child.unaliased_keys.should_not have_key('title')
+    end
+
+    it "should not include a subclass's keys in its parent" do
+      parent = Doc()
+      Class.new(parent) { key :only_child, String }
+
+      parent.unaliased_keys.should_not have_key('only_child')
+    end
+  end
 end # KeyTest
