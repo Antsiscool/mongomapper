@@ -132,4 +132,12 @@ describe "Plugins" do
       end
     end
   end
+
+  it "should give each class its own plugins, without writing to it when read" do
+    parent = Class.new { extend MongoMapper::Plugins }
+    child  = Class.new(parent)
+    child.plugins.should_not equal(parent.plugins)
+
+    lambda { child.plugins }.should_not change { child.instance_variables.map { |ivar| child.instance_variable_get(ivar) } }
+  end
 end

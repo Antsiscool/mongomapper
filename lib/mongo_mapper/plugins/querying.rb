@@ -66,7 +66,7 @@ module MongoMapper
       private
 
         def transformer
-          @transformer ||= lambda { |doc| load(doc) }
+          lambda { |doc| load(doc) }
         end
 
         def initialize_each(*docs)

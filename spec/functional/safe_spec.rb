@@ -158,4 +158,10 @@ describe "Safe" do
       end
     end
   end
+
+  it "should not write to the class when safe? is read" do
+    klass = Class.new { include MongoMapper::Document }
+
+    lambda { klass.safe? }.should_not change { klass.instance_variables }
+  end
 end
