@@ -6,10 +6,18 @@ module MongoMapper
     module Persistence
       extend ActiveSupport::Concern
 
+      included do
+        @connection      = nil
+        @database_name   = nil
+        @collection_name = nil
+      end
+
       module ClassMethods
         def inherited(subclass)
           unless subclass.embeddable?
-            subclass.connection(connection)
+            # Pass on only a connection set on this class. Subclasses without
+            # one follow MongoMapper.connection, the same as this class does.
+            subclass.instance_variable_set(:@connection, @connection)
             subclass.set_database_name(database_name)
             subclass.set_collection_name(collection_name) unless subclass.explicit_collection_defined?
           end
@@ -18,12 +26,8 @@ module MongoMapper
 
         def connection(mongo_connection=nil)
           assert_supported
-          if mongo_connection.nil? && MongoMapper.connection?
-            @connection ||= MongoMapper.connection
-          else
-            @connection = mongo_connection
-          end
-          @connection
+          @connection = mongo_connection if mongo_connection
+          @connection || (MongoMapper.connection if MongoMapper.connection?)
         end
 
         def set_database_name(name)
@@ -33,7 +37,7 @@ module MongoMapper
 
         def database_name
           assert_supported
-          @database_name ||= nil   # ||= idiom prevents uninitialized ivar warnings.
+          @database_name
         end
 
         def database
@@ -52,7 +56,7 @@ module MongoMapper
 
         def collection_name
           assert_supported
-          @collection_name ||= self.to_s.tableize.gsub(/\//, '.')
+          stored_or_default_collection_name
         end
 
         def collection
@@ -66,9 +70,14 @@ module MongoMapper
 
       private
 
+        # The default is not stored: the class may be anonymous, or not have
+        # its own to_s yet, when this is first called.
+        def stored_or_default_collection_name
+          @collection_name || self.to_s.tableize.gsub(/\//, '.')
+        end
+
         def assert_supported
-          @embeddable ||= embeddable?
-          if @embeddable
+          if embeddable?
             raise MongoMapper::NotSupported.new('This is not supported for embeddable documents at this time.')
           end
         end
