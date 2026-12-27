@@ -31,13 +31,18 @@ module MongoMapper
       end
     end
 
-    def self.direct_descendants_hash
-      @direct_descendants_hash ||= Hash.new { |h,k| h[k] = WeakDescendants.new }
+    @direct_descendants_hash = Hash.new { |h,k| h[k] = WeakDescendants.new }
+
+    class << self
+      attr_reader :direct_descendants_hash
+
+      def extended(base)
+        super
+        base.instance_variable_set(:@plugins, [])
+      end
     end
 
-    def plugins
-      @plugins ||= []
-    end
+    attr_reader :plugins
 
     def plugin(mod)
       raise ArgumentError,  "Plugins must extend ActiveSupport::Concern" unless ActiveSupport::Concern === mod
@@ -57,6 +62,7 @@ module MongoMapper
 
     def inherited(subclass)
       Plugins.direct_descendants_hash[self] << subclass
+      subclass.instance_variable_set(:@plugins, [])
       super
     end
   end

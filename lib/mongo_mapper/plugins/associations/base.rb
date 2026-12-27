@@ -5,7 +5,7 @@ module MongoMapper
   module Plugins
     module Associations
       class Base
-        attr_reader :name, :options, :query_options, :foreign_key, :ivar
+        attr_reader :name, :options, :query_options, :foreign_key, :ivar, :class_name
 
         # Options that should not be considered MongoDB query options/criteria
         AssociationOptions = [:as, :class, :class_name, :dependent, :extend, :foreign_key, :in, :from, :polymorphic, :autosave, :touch, :counter_cache, :ordered].freeze
@@ -17,12 +17,11 @@ module MongoMapper
           separate_options_and_conditions
           @foreign_key = (options[:foreign_key] || "#{name}_id").freeze
           @ivar = "@_#{name}".freeze
+          @class_name = @options[:class_name] || default_class_name
         end
 
-        def class_name
-          @class_name ||= options[:class_name] || name.to_s.camelize
-        end
-
+        # Resolved on first use: the associated class may not be defined yet
+        # when the association is.
         def klass
           @klass ||= options[:class] || class_name.constantize
         end
@@ -79,6 +78,10 @@ module MongoMapper
         end
 
       private
+
+        def default_class_name
+          name.to_s.camelize
+        end
 
         def separate_options_and_conditions
           @original_options.each_pair do |key, value|

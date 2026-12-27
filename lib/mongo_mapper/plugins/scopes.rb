@@ -8,6 +8,8 @@ module MongoMapper
 
       included do
         class_attribute :_scopes
+        self._scopes = {}
+        @own_default_scopes = [].freeze
       end
 
       module ClassMethods
@@ -29,15 +31,13 @@ module MongoMapper
         end
 
         def scopes
-          self._scopes ||= {}
+          _scopes
         end
 
+        # A subclass uses its parent's default scopes until it defines one of
+        # its own. The array is frozen: use default_scope to add to it.
         def default_scopes
-          @default_scopes ||= begin
-            superclass.respond_to?(:default_scopes) ?
-              superclass.default_scopes.dup :
-              []
-          end
+          own_default_scopes || superclass.default_scopes
         end
 
         # @param Hash options
@@ -68,11 +68,11 @@ module MongoMapper
 
         def default_scope(*args, &block)
           if block_given?
-            default_scopes << instance_exec(&block)
+            add_default_scope(instance_exec(&block))
           end
 
           if args.any?
-            default_scopes << args
+            add_default_scope(args)
           end
 
           default_scopes
@@ -93,6 +93,12 @@ module MongoMapper
         end
 
       private
+
+        attr_reader :own_default_scopes
+
+        def add_default_scope(scope)
+          @own_default_scopes = (default_scopes + [scope]).freeze
+        end
 
         def current_context
           Thread.current["mongo_mapper_#{name}_current_context"]

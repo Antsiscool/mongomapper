@@ -14,7 +14,7 @@ module MongoMapper
         end
 
         def proxy_class
-          @proxy_class ||= polymorphic? ? BelongsToPolymorphicProxy : BelongsToProxy
+          polymorphic? ? BelongsToPolymorphicProxy : BelongsToProxy
         end
 
         def setup(model)

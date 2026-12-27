@@ -11,16 +11,17 @@ module MongoMapper
       safe
     end
 
+    # ActiveSupport::ParameterFilter was added in Rails 6.0.
+    def self.build_parameter_filter(attributes)
+      return if ActiveSupport.version < Gem::Version.new("6.0")
+
+      require "active_support/parameter_filter"
+      ActiveSupport::ParameterFilter.new(attributes)
+    end
+
     def self.filter_param(name, raw_value)
-      if ActiveSupport.version >= Gem::Version.new("6.0")
-        @filter ||= begin
-          require "active_support/parameter_filter"
-          ActiveSupport::ParameterFilter.new(MongoMapper.filter_attributes)
-        end
-        @filter.filter_param(name, raw_value)
-      else
-        raw_value
-      end
+      filter = MongoMapper.parameter_filter
+      filter ? filter.filter_param(name, raw_value) : raw_value
     end
   end
 end
