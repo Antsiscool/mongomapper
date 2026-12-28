@@ -162,6 +162,82 @@ describe "Callbacks" do
     end
   end
 
+  context "Ordering and halting across embedded documents" do
+    before do
+      @events = events = []
+      @setup = setup = lambda do |klass|
+        klass.key :name, String
+        klass.before_save  { events << "before #{name}"; throw :abort if name == 'halt' }
+        klass.after_save   { events << "after #{name}" }
+      end
+      @grand_child_class = EDoc { setup.call(self) }
+      @child_class       = EDoc { setup.call(self) }
+      @root_class        = Doc  { setup.call(self) }
+      @child_class.many :children, :class => @grand_child_class
+      @root_class.many  :children, :class => @child_class
+    end
+
+    def build_root(*names)
+      children = names.map do |name|
+        @child_class.new(:name => name, :children => [@grand_child_class.new(:name => "#{name}.1")])
+      end
+      @root_class.new(:name => 'root', :children => children)
+    end
+
+    it "should nest each document's callbacks inside the previous one's" do
+      build_root('a', 'b').save.should be_truthy
+      @events.should == [
+        'before root', 'before b', 'before b.1', 'before a', 'before a.1',
+        'after a.1', 'after a', 'after b.1', 'after b', 'after root'
+      ]
+    end
+
+    it "should not save when an embedded document halts" do
+      root = build_root('a', 'halt', 'c')
+      root.save.should be_falsey
+      @root_class.count.should == 0
+      @events.should == ['before root', 'before c', 'before c.1', 'before halt']
+    end
+
+    it "should wrap the remaining documents in around callbacks" do
+      events = @events
+      @child_class.set_callback(:save, :around) do |doc, inner|
+        events << "around #{doc.name}"
+        inner.call
+        events << "end around #{doc.name}"
+      end
+
+      build_root('a', 'b').save.should be_truthy
+      @events.should == [
+        'before root',
+        'before b', 'around b', 'before b.1',
+        'before a', 'around a', 'before a.1',
+        'after a.1', 'end around a', 'after a',
+        'after b.1', 'end around b', 'after b',
+        'after root'
+      ]
+    end
+  end
+
+  # ActiveSupport 5.0 can't run before and after callbacks separately.
+  if ActiveSupport.version >= Gem::Version.new('5.1')
+    context "With a large number of embedded documents" do
+      it "should not overflow the stack" do
+        child_class = EDoc { include CallbacksSupport }
+        root_class  = Doc  { include CallbacksSupport }
+        root_class.many :children, :class => child_class
+
+        root = root_class.new(:children => Array.new(10_000) { child_class.new })
+
+        root.valid?.should == true
+        root.save.should be_truthy
+        root.children.each { |c| c.history.last.should == :after_save }
+        root.destroy
+        root.children.first.history.last.should == :after_destroy
+      end
+    end
+  end
+
   context "By default" do
     it "should not run callbacks when no callbacks were explicitly defined" do
       EDoc { key :name, String }.embedded_callbacks_off?.should == true
